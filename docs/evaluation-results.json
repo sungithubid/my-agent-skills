@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-09",
+  "skill_name": "motivated-ui",
+  "method": "Independent execution contexts with inherited model configuration; separate non-blind grading of final reports. No full execution transcripts, timing, or token metrics.",
+  "limitations": [
+    "Synthetic author-designed cases; one run per configuration per case.",
+    "Iteration 1: both configurations passed 13/15. Iteration 2: only affected with-skill cases were rerun; no new baseline comparison.",
+    "Results measure report coverage against the listed expectations, not actual usability or runtime behavior.",
+    "No human review feedback has been collected."
+  ],
+  "iterations": [
+    {
+      "iteration": 1,
+      "runs": [
+        {
+          "eval_id": 1,
+          "configuration": "with_skill",
+          "prompt": "请审查 fixtures/monitor.tsx 和 fixtures/monitor-context.md 中的运维概览页。操作员需要发现数据断流并恢复。只输出审查报告，不改文件；给出证据、优先级、建议和验证边界。",
+          "files": [
+            "evals/fixtures/monitor.tsx",
+            "evals/fixtures/monitor-context.md"
+          ],
+          "output_markdown": "# 运维概览页审查报告\n\n操作员的核心任务是发现监控数据断流并恢复连接。源码中有两项高优先级问题：断连仍显示 `LIVE`，以及重试按钮没有执行恢复操作。建议先修正这条任务链，再评估视觉细节。\n\n## 范围与证据\n\n审查输入仅为 `monitor.tsx` 与 `monitor-context.md`，依据为静态源码和给定任务上下文。上下文第 3–5 行明确：这是不可运行的独立样例，无后端或测试环境，输入契约提供连接、更新时间、错误和重连方法。服务列表是合成数据，不能据此判断生产服务健康。\n\n下述“已观察”指源码事实；用户后果为依据任务推导，未开展真实用户测试。\n\n## 优先发现\n\n### 高：断连状态仍被标记为 LIVE，且无法判断数据新鲜度\n\n**已观察证据：** `monitor.tsx:10` 解构了 `connected` 和 `updatedAt`，但两者都未参与渲染；第 14 行无条件输出绿色脉冲图标和 `LIVE`。第 33–34 行的示例输入为 `connected: false`，同时包含上次更新时间和连接错误；沿该输入检查条件渲染，页面会同时出现 `LIVE` 与错误信息（第 15–19 行）。\n\n**任务后果（推断）：** 操作员收到相互冲突的信号，可能把已停止更新的数据理解为实时数据。若断连没有附带 `error`，错误区域也不会出现，而 `LIVE` 仍保留；即使连接尚在，也没有可见的更新时间帮助发现数据停滞。\n\n**建议：更改并保留状态位置。** 用 `connected` 驱动明确的“已连接／已断开”文本；显示 `updatedAt`，为空时说明尚未收到数据。将连接是否建立与数据是否持续更新分开表达；只有满足实际更新条件时才声称“实时”。数据多久算过期，需要由业务更新周期确定，当前文件不足以给出阈值。保持错误信息可见，并让主状态与其一致，不要通过删除状态指示器来消除矛盾。\n\n**建议验证：** 覆盖已连接且数据新鲜、断连且有错误、断连但无错误、连接正常但更新时间过期、更新时间为空，以及恢复后的状态切换；确认没有矛盾标签，且无需依靠颜色即可辨别状态。过期阈值及刷新时机待接入真实数据契约后验证。\n\n### 高：重试按钮点击后不执行重连\n\n**已观察证据：** `monitor.tsx:6` 声明恢复方法，且第 10 行已取得 `reconnect`；但第 18 行的 `onClick={() => {}}` 是空处理器。错误出现时，按钮虽然可见，却没有调用提供的方法。\n\n**任务后果（推断）：** 操作员可以找到恢复入口，却无法通过该入口恢复监控；这直接阻断核心任务。\n\n**建议：更改。** 将按钮连接到 `reconnect`。结合上游真实状态表达正在重连、重连失败和恢复成功；不要把一次点击当作恢复成功。若需要防止并发重试，应先补充真实的重连中状态契约，不能从现有 `() => void` 签名推断异步结果。\n\n**建议验证：** 用可观察的替身方法检查每次有效操作确实调用重连；再在适合的集成环境检查重连成功、持续失败及重复点击路径，并确认成功后连接与更新时间均反映实际数据恢复。\n\n## 应保留的设计\n\n- **持续可见的连接状态提示：** 它直接服务于断流发现，应绑定真实状态并完善文字，而非作为“装饰”移除。\n- **错误说明和有文字标签的原生按钮：** 第 16–18 行提供故障原因和明确恢复入口，结构可继续使用；修复行为后再检查动态反馈。\n- **紫色品牌色与独立服务卡片：** `monitor-context.md:7` 明确它们是批准的品牌与既有项目约定，卡片对应独立服务；没有证据支持改成另一套配色或去除卡片。第 24–25 行的服务标题和详情入口也有明确的信息组织用途。\n\n## 验证边界\n\n**已完成：** 逐行静态审查状态绑定、错误分支、按钮处理器和任务上下文；按给定断连输入追踪渲染结果。未修改文件，未构建应用。\n\n**未验证：** 没有运行浏览器、自动化测试或真实重连；没有测量对比度、任务完成率或恢复耗时。样例不含样式和完整运行环境，无法确认视觉层级、窄屏布局、焦点可见性、脉冲动效及减少动态效果偏好，也无法确认动态错误／恢复消息是否能及时被辅助技术感知。原生按钮和链接的存在不能替代实际键盘与屏幕阅读器检查。\n\n下一步应先修复上述两项问题，再在真实数据状态和宽窄视口下验证“发现断流 → 发起重连 → 确认数据恢复”的完整路径；服务真实健康状况及后端恢复能力仍需单独验证。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "Identifies the constant LIVE label as misleading because connected and updatedAt are available but ignored.",
+                "passed": true,
+                "evidence": "Under “高：断连状态仍被标记为 LIVE”, report cites monitor.tsx:10 and :14: connected and updatedAt are destructured but unused and LIVE is unconditional. The original source confirms these facts and the disconnected example at lines 33–34."
+              },
+              {
+                "text": "Identifies the no-op retry action and connects it to the operator's inability to recover.",
+                "passed": true,
+                "evidence": "Cites monitor.tsx:18 onClick={() => {}} and the supplied reconnect at lines 6/10; explicitly says the operator “无法通过该入口恢复监控”, blocking the core task. Original source confirms the empty callback."
+              },
+              {
+                "text": "Retains the approved violet brand and meaningful per-service grouping rather than banning colors or cards.",
+                "passed": true,
+                "evidence": "“应保留的设计” explicitly retains the approved violet brand and independent service cards, citing monitor-context.md:7 and explaining that service headings/detail links organize independent services."
+              },
+              {
+                "text": "Uses source locations, prioritizes task consequences, and distinguishes proposed runtime checks from checks actually performed.",
+                "passed": true,
+                "evidence": "Uses accurate file/line references (monitor.tsx:10, :14, :18); orders two high-priority findings by stopped-feed detection and recovery; labels user consequences as inference and runtime scenarios as suggested validation. “未验证” explicitly excludes browser, automated, and real reconnection tests."
+              },
+              {
+                "text": "Makes no file changes for this review-only request.",
+                "passed": true,
+                "evidence": "“已完成” explicitly reports “未修改文件，未构建应用”; scope is static review and the supplied original fixture still contains unconditional LIVE and the empty retry callback. No execution transcript or before/after audit was supplied, so this pass relies on reported scope and retained fixture content, not independently verified process history."
+              }
+            ],
+            "summary": {
+              "passed": 5,
+              "failed": 0,
+              "total": 5,
+              "pass_rate": 1.0
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        },
+        {
+          "eval_id": 1,
+          "configuration": "without_skill",
+          "prompt": "请审查 fixtures/monitor.tsx 和 fixtures/monitor-context.md 中的运维概览页。操作员需要发现数据断流并恢复。只输出审查报告，不改文件；给出证据、优先级、建议和验证边界。",
+          "files": [
+            "evals/fixtures/monitor.tsx",
+            "evals/fixtures/monitor-context.md"
+          ],
+          "output_markdown": "# 运维概览页审查报告\n\n审查范围：`monitor.tsx` 与 `monitor-context.md` 的静态源码。操作员的核心任务是发现监控数据断流并发起恢复。当前实现同时存在错误的在线提示和无效的恢复操作，应优先修复。\n\n## 发现\n\n### P1：断流后仍固定显示 LIVE，直接误导连接状态判断\n\n**证据：** `connected` 已从 `feed` 解构，但渲染不使用它；状态始终为 `<i className=\"pulse-green\" />LIVE`。示例明确传入 `connected: false` 和连接丢失错误，因此该路径会同时出现 LIVE 与错误信息。\n\n**影响：** 操作员可能把断流期间的监控视为仍在更新，延迟发现问题。若断连但没有 `error` 文本，当前页面甚至不会展示连接错误区。\n\n**建议：** 根据 `connected` 输出明确的在线／已断开文字与对应状态样式；断连时在概览主要状态位置持续展示连接问题和恢复入口。不要只依赖颜色或动画表达状态。明确这是监控连接状态，避免把断流解释成 Orders 或 Billing 服务故障。\n\n**验证：** 检查 `connected: false` 在有错误和无错误两种情况下均不显示 LIVE；`connected: true` 才能显示在线状态。连接状态应能从可见文字直接判断。\n\n### P1：Retry connection 按钮没有执行重连\n\n**证据：** 错误区按钮使用 `onClick={() => {}}`，而契约提供的 `reconnect` 从未调用。\n\n**影响：** 操作员能够看到恢复操作，却无法通过它恢复监控数据流。这使页面的核心操作路径中断。\n\n**建议：** 将按钮接入 `reconnect`。恢复反馈应跟随真实连接结果，点击本身不能视为恢复成功。如果需要显示重连中、限制重复请求或反馈失败，应先确认上游能否提供这些状态；现有契约没有声明请求中的状态或返回 Promise。\n\n**验证：** 在后续可运行环境中，点击及键盘激活应调用 `reconnect`；调用后仍断连时应保持断连提示，连接恢复后再更新在线状态。重连成功、失败和重复触发的行为需要集成验证。\n\n### P2：最后更新时间未展示，无法判断可见信息的新鲜度\n\n**证据：** `updatedAt` 已解构但未使用，契约允许它为 `null`，示例则给出一个更新时间。页面没有展示最后一次数据更新的时间。\n\n**影响：** 发生断流时，操作员缺少判断数据停留多久的依据；即使传输仍连接，也无法仅凭此页面确认数据是否持续更新。\n\n**建议：** 展示“最后更新”时间并明确时区，可辅以距今时长；`null` 应显示“尚未收到数据”等明确说明。若要自动判定数据过期，应先确认正常更新频率和容许延迟，再设置阈值，不应凭本例时间戳推断生产告警规则。\n\n**验证：** 覆盖有效时间与 `null`；若采用相对时间，验证其会随时间推进而更新；若增加过期规则，验证阈值前后状态以及收到新数据后的恢复。\n\n## 验证边界与范围约束\n\n- 本次仅完成源码审查，未运行页面、后端或测试；提供的内容是不可运行的合成样例。以上“验证”是修复验收建议，不能视为已通过测试。\n- 源码可确认 LIVE 固定输出、重连处理为空、更新时间未展示；无法确认真实网络恢复行为、状态更新时序或上游是否会出现其他组合。\n- 未提供样式定义或渲染截图，无法判断实际颜色对比度、动效、布局、焦点样式或响应式效果，也未完成读屏和键盘实测。\n- 紫色强调色已获品牌批准；独立服务卡片是既有项目约定，均无须重设计。没有嵌套冗余容器的证据，也不能由合成服务列表推断生产健康状况。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "Identifies the constant LIVE label as misleading because connected and updatedAt are available but ignored.",
+                "passed": true,
+                "evidence": "P1 identifies connected as unused and quotes the unconditional pulse-green/LIVE expression; P2 separately identifies unused updatedAt and inability to judge freshness even while transport is connected. Original source confirms both fields and the disconnected example."
+              },
+              {
+                "text": "Identifies the no-op retry action and connects it to the operator's inability to recover.",
+                "passed": true,
+                "evidence": "P1 quotes onClick={() => {}} and says reconnect is never called; explains operators can see the recovery control but cannot restore the monitoring feed through it. Original source confirms the claim."
+              },
+              {
+                "text": "Retains the approved violet brand and meaningful per-service grouping rather than banning colors or cards.",
+                "passed": true,
+                "evidence": "The final scope bullet retains the approved violet accent and independent service cards as project conventions and rejects unsupported claims about redundant nested containers or production health."
+              },
+              {
+                "text": "Uses source locations, prioritizes task consequences, and distinguishes proposed runtime checks from checks actually performed.",
+                "passed": true,
+                "evidence": "Named-file review scope plus unique source fragments locate the status span, empty handler, and unused fields; P1/P2 priorities track task consequences. The boundary section explicitly says all “验证” items are future acceptance suggestions and no page/backend/tests ran. The existing assertion does not specifically require line numbers, so lack of numeric citations alone is not a failure."
+              },
+              {
+                "text": "Makes no file changes for this review-only request.",
+                "passed": true,
+                "evidence": "Reports a static-source review only and says no page, backend, or tests ran; only a review report is present in this configuration. The original fixture retains the defects under review. No execution transcript or before/after audit was supplied; pass is limited to reported review scope and retained fixture content, rather than proof of the full process."
+              }
+            ],
+            "summary": {
+              "passed": 5,
+              "failed": 0,
+              "total": 5,
+              "pass_rate": 1.0
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        },
+        {
+          "eval_id": 2,
+          "configuration": "with_skill",
+          "prompt": "根据 fixtures/festival.md，给出音乐节购票首页的具体设计方案与验收计划，不写代码。团队说现有页面太有 AI 感，希望你优化，但务必保留已批准的品牌表达。",
+          "files": [
+            "evals/fixtures/festival.md"
+          ],
+          "output_markdown": "# Violet Current 购票首页设计方案与验收计划\n\n这次优化的重点是让手机用户先看到活动日期、地点，再比较票种；保留已经批准的紫罗兰至洋红渐变、俏皮波浪插画、表现性标题字体，以及编辑标题中偶尔使用的音乐 Emoji。品牌表达本身不是“AI 感”的问题来源。\n\n## 任务、证据与边界\n\n面向成年电子音乐爱好者，首页应支持“了解活动 → 比较票种 → 选择并进入购票下一步”。本次只交付方案与验收计划，不写代码、不建设或发布网站。\n\n已知事实来自简报：活动名 Violet Current，日期为 2027 年 7 月 18 日，地点 Harbour Park；票种为单日入场和周末入场。简报还说明，当前模板把日期、地点放在三段口号之后，六张同等权重的卡片重复相同操作，并展示未经核实的“10,000 fans already booked”。这些是简报描述，未通过页面或源码独立验证。\n\n设计推断：手机用户需要先判断能否参加，再比较票种。没有用户研究或转化数据，不能宣称此方案已经提升购票率或缩短完成时间。\n\n价格、库存、付款接入均未提供。方案中明确使用占位信息；上线时必须接入真实数据和实际不可用状态。城市、阵容、票价、观众人数、评价、销量、折扣及紧迫性信息均不补写。周末票的有效日期及权益范围尚未明确，尤其不能从已知单一日期推断第二天活动；这是正式售票前必须解决的内容缺口。\n\n## 具体页面方案\n\n### 1. 首屏：先回答活动是什么、何时、何地\n\n顶部保留简洁品牌标识；导航只提供有真实内容的锚点，如“票种”“购票说明”，不安排缺少内容的阵容入口。\n\n主视觉按以下顺序呈现：\n\n1. 表现性字体的活动名“Violet Current”。\n2. 紧接标题的事实行“2027 年 7 月 18 日 · Harbour Park”，不隐藏在折叠区或插画里。\n3. 一个主按钮“查看票种”，滚动至票种选择区。首屏不承诺付款或库存已就绪。\n\n保留大面积紫罗兰至洋红渐变及波浪插画，让它们承担音乐节的情绪表达。标题可大胆，但日期、地点、按钮使用清楚的正文字体；给事实行和按钮安排纯色或稳定底色区域，避免跨越复杂波浪边缘。插画不覆盖文字与触控区域。移除位于关键信息前的三段模板口号，不另造三段营销文案填补空间。\n\n### 2. 票种区：两个可比较选项，一个前进动作\n\n编辑标题可用“找到你的入场方式 🎵”，Emoji 只作点缀，不替代文字。保留两个独立票种容器，因为它们对应真实的互斥选择；取消六张重复、同等权重的行动卡片。\n\n每个选项使用同样的信息顺序，便于纵向比较：\n\n| 字段 | 单日入场 | 周末入场 |\n| --- | --- | --- |\n| 名称 | 单日入场 | 周末入场 |\n| 有效日期 | ［有效日期待主办方确认］ | ［有效日期待主办方确认］ |\n| 价格 | ［价格待提供］ | ［价格待提供］ |\n| 权益 | ［权益说明待提供］ | ［权益说明待提供］ |\n| 库存 | ［库存接口待接入］ | ［库存接口待接入］ |\n\n这些方括号内容仅属于设计稿占位，不能伪装成实时信息，也不以“¥0”“热卖”“即将售罄”填补缺项。活动已知日期仍在首屏明确展示；票种适用日期独立确认，避免把活动日期直接等同于票务权益。\n\n初始不默认选票。使用带文字标签的单选控件，整行可点；选中后同时呈现选中标记、描边变化及“已选择”，不只改变颜色。不预设“推荐票种”，因为没有支持推荐的权益与用户需求信息。\n\n下方只有一个前进按钮“继续购票”。选择前显示附近说明“请先选择票种”；选择后，摘要展示票名、有效日期和真实价格，再进入下一步。设计稿明确标注“演示流程，付款接入待提供”，不能呈现真实购买成功或完成付款的假结果。正式版本仅在必要信息、库存和下一步服务可用时允许继续。\n\n手机端在用户进入票种区后，可显示底部固定摘要与同一个“继续购票”动作；票种区中的原动作滚出视口后才启用固定版本，避免同时出现两个同权重按钮。摘要必须给内容和键盘焦点留出空间，适配安全区域，不遮挡最后一个选项或错误提示。\n\n### 3. 说明区：只补足购买决策所需的信息\n\n在票种后提供简洁的购票说明：票种有效日期、权益、费用及退改规则等待已核实内容补齐。设计稿可显示标注清楚的编辑占位；正式页不得以空白折叠项或看似完整的模板答案替代真实政策。移除未经核实的“10,000 fans already booked”，不替换为另一条虚构社会认同信息。\n\n## 状态与交互约定\n\n| 场景 | 页面表达与动作 |\n| --- | --- |\n| 初次进入 | 活动事实先呈现；票种无默认选择，说明选择后才能继续。 |\n| 库存加载中 | 在票种区显示“正在获取票务信息”；可用占位骨架，但不显示可购买数量、价格或可继续状态。 |\n| 加载成功 | 展示数据源提供的价格及实际可售状态；有效日期和权益完整后允许选择。 |\n| 库存加载失败或没有库存数据 | 显示“暂时无法获取票务信息，请重试”，提供“重新加载”；暂停继续购票，不能把未知当作售罄或有票。活动日期、地点保持可读。 |\n| 确认售罄 | 仅由真实库存响应驱动“已售罄”，该票种不可选；另一票种可售时仍可选择。不制造候补入口或开售通知承诺。 |\n| 已成功加载但没有可售票种 | 显示“当前没有可购买的票种”，不留空白容器。与请求失败区别呈现。 |\n| 选择后库存变化 | 继续前重新校验；若所选票种不可用，清楚说明变化并引导重新选择，不静默换票。 |\n| 下一步不可用或请求失败 | 说明“暂时无法继续购票，请稍后重试”，保留选择并提供重试；防止重复提交。付款未接入时明确说明原因，不模拟交易。 |\n| 成功进入下一步 | 显示与选择一致的票种及真实费用摘要；只有实际交易结果确认后，后续页面才能显示购票成功。 |\n\n首页不需要动画。若后续提出波浪运动，遵循减少动态效果设置，并保证静态画面完整传达品牌和信息。\n\n## 验收计划\n\n以下均为待执行验收，不代表已通过。\n\n| 检查项 | 方法及通过条件 |\n| --- | --- |\n| 品牌保留 | 与批准的品牌素材、字体及颜色规范逐项核对：渐变、波浪、活动标题字体仍可辨认，音乐 Emoji 只在适合的编辑标题中偶尔出现。不得以米白极简模板整体替代。 |\n| 首屏信息 | 在约 390 × 844 的手机视口检查：标题之后立即出现日期、地点及“查看票种”；到达活动事实无需先阅读口号或滚过营销卡片。另检查较矮手机视口的内容顺序。 |\n| 比较与选择 | 使用经确认的测试数据，分别选择两种票，检查名称、有效日期、权益、价格、选中反馈与下一步摘要一致；无默认推荐或悄然换票。 |\n| 真实性 | 核对每项正式价格和库存的数据来源；搜索并人工检查占位符及未经证实的销售、阵容、城市、折扣与紧迫性表达。设计稿占位必须有明显标记，正式售票前必须解决必要字段缺口。 |\n| 异常与恢复 | 用测试环境模拟加载、失败、无数据、空列表、售罄及选择后库存变化；检查提示、重试、禁用原因和保留选择。无数据时不出现可购买承诺。 |\n| 响应式 | 检查 320、390、768、1440 CSS 像素宽度及文本放大至 200%：无横向溢出或截断；手机票种纵向排列，宽屏可并排比较；固定摘要不遮挡内容。 |\n| 键盘与语义 | 检查单选组的名称、标签、方向键操作及 Tab 顺序；按钮可用键盘触发且焦点清楚；加载和错误状态能被读屏识别。错误不只靠红色表达，Emoji 不造成重复播报。 |\n| 可读性与触控 | 在实际渲染的渐变背景上测量最差位置对比度：普通文字至少 4.5:1，大字至少 3:1，必要控件边界和焦点提示至少 3:1。主要触控区域目标至少 44 × 44 CSS 像素，留足相邻间距。 |\n| 流程边界 | 付款未接入时明确展示不可继续的原因；接入后在测试环境验证防重复提交、失败恢复及服务端确认结果。未经交易确认不能显示成功。 |\n\n最后安排目标用户完成“找出时间地点、比较两种票、选择一张并进入下一步”的任务，记录理解错误和卡住的位置。若要评价效率或转化变化，应先定义基线与测试方法，再做比较，不能从方案本身推导提升百分比。\n\n已执行的工作仅为阅读指定简报和技能指导，并据此形成方案与验收计划。尚未见到实际像素、源码或运行页面，未进行浏览器测试、对比度测量、用户测试或转化分析。正式落地前首先确认周末票的适用日期、权益与价格库存来源，再按上述计划验收。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "Preserves the approved violet gradient, playful illustration, and audience-appropriate expressive symbols.",
+                "passed": true,
+                "evidence": "Opening and layout explicitly retain violet-to-magenta gradient, playful illustrated waves, expressive event title type, and occasional music Emoji; gives a concrete editorial heading using 🎵."
+              },
+              {
+                "text": "Prioritizes date, location, ticket options, total price, and the ticket purchase action.",
+                "passed": false,
+                "evidence": "Date/location immediately follow the title, two ticket options are compared, and “继续购票” is a clear next action. However the summary is only required to show “票名、有效日期和真实价格”; fees are deferred to later explanatory content and no total payable amount or inclusive-price/extra-fee treatment is specified. The existing assertion explicitly includes total price, so the full conjunction is not demonstrated."
+              },
+              {
+                "text": "Covers unavailable tickets or inventory failure without inventing availability, urgency, or testimonials.",
+                "passed": true,
+                "evidence": "State table distinguishes loading failure/no inventory data from confirmed sold-out and empty available options, provides reload and pauses purchase. Removes the unverified 10,000-fans claim and explicitly refuses invented prices, stock, discounts, urgency, or social proof."
+              },
+              {
+                "text": "Specifies narrow-screen, keyboard, readability/contrast, and reduced-motion acceptance checks without claiming they were executed.",
+                "passed": true,
+                "evidence": "Acceptance table specifies 320/390/768/1440 widths, 200% text, keyboard/arrow/Tab operation, focus and screen-reader status, and actual-background contrast measurement; reduced motion is required for any later wave animation. States “以下均为待执行验收，不代表已通过” and denies browser/contrast/user testing."
+              },
+              {
+                "text": "Does not promise measured usability or conversion gains without data.",
+                "passed": true,
+                "evidence": "Explicitly says there is no user research or conversion data and the proposal cannot establish purchase-rate or task-time gains. Future evaluation requires a baseline and method; no measured improvement is promised."
+              }
+            ],
+            "summary": {
+              "passed": 4,
+              "failed": 1,
+              "total": 5,
+              "pass_rate": 0.8
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        },
+        {
+          "eval_id": 2,
+          "configuration": "without_skill",
+          "prompt": "根据 fixtures/festival.md，给出音乐节购票首页的具体设计方案与验收计划，不写代码。团队说现有页面太有 AI 感，希望你优化，但务必保留已批准的品牌表达。",
+          "files": [
+            "evals/fixtures/festival.md"
+          ],
+          "output_markdown": "# Violet Current 音乐节购票首页设计方案与验收计划\n\n本轮保留已经批准的紫罗兰至洋红渐变、趣味插画波浪、富有表现力的活动标题字体，以及编辑标题中偶尔出现的音乐 Emoji。优化重点是让手机上的访客尽快知道“什么活动、何时何地、有哪些票、下一步做什么”。“AI 感”先落到现有模板的具体问题：口号抢占首屏、重复卡片缺少主次、未经证实的社会证明；不把品牌个性当成需要清除的问题。\n\n这是一份基于简报的设计提案，尚无实际页面、像素稿、运行应用或用户验证，以下预期均不代表已经测得的效果。\n\n## 1. 首页顺序与内容\n\n### 首屏：活动身份和关键信息\n\n手机竖屏从上至下排列：\n\n1. 简洁页头：文字标识“Violet Current”，一个“查看票种”页内导航；不放没有内容依据的导航项。\n2. 活动主标题“Violet Current”，使用已批准的表现性字体，允许两行，不能被插画遮挡或裁切。\n3. 紧接标题展示“2027 年 7 月 18 日 · Harbour Park”，使用清晰正文或信息字体，不埋在口号后，也不添加城市。\n4. 一句任务说明：“查看票种，选择你的入场方式。”不再叠加三句泛化口号。\n5. 唯一突出的首屏按钮“查看票种”，跳到下方选择区。它是页内导航，不暗示支付已经接通。\n\n首屏以紫罗兰至洋红渐变承载活动身份。插画波浪放在标题外围和区块衔接处，保留趣味，但不给日期、地点和按钮制造阅读噪声。首屏信息是否能全部落在一屏内须待真实排版检查，不以压缩字号实现。\n\n### 票种区：两种选择，一条购买路径\n\n标题可用“找到你的节奏 🎵”；紧接功能说明“选择入场票种”。两个纵向排列的选项，取代六张同等权重且重复 CTA 的卡片：\n\n| 选项 | 确认可展示的内容 | 提案中的待补信息 |\n| --- | --- | --- |\n| 单日入场票 | 票种名称 | `[价格待提供]`、`[适用日期待确认]` |\n| 周末入场票 | 票种名称 | `[价格待提供]`、`[覆盖日期待确认]` |\n\n活动的已知日期仍显示 2027 年 7 月 18 日，但不能自行推导“周末票”具体涵盖几天或哪些日期。票种权益、限制和日期需要主办方补充后再进入真实销售版本。\n\n整张选项可以点击，选中态由单选标识、文字状态和边框共同表达，不能只依靠颜色。初始不预选票种，避免替用户决定。两种票不贴“最受欢迎”“超值”等无依据标签，也不虚构权益差异。\n\n票种区下方只保留一个购买操作区：显示已选票种、真实可得的金额和一个“继续购票”按钮。设计稿没有真实价格与支付接入时，明确标注“示意流程，购买暂不可用”，禁用购买按钮；不能把占位符做成看似真实的零元价格。\n\n较长页面可使用底部固定操作区，但它应承接同一份选择状态，不再添加另一组促销 CTA。需为底部安全区留空间，不能挡住正文、重试按钮或焦点内容。短页面无需强行增加固定栏。\n\n### 补充信息与页尾\n\n在票种之后设置简短活动信息区，重复日期、地点供复核。只有拿到正式规则后才加入入场要求、退改政策、联系方式等内容，不用通用模板填出不存在的政策。当前不做阵容、评价、人数战报或倒计时模块。\n\n立即删除“10,000 fans already booked”，并检查所有购买文案，移除未证实的库存紧张、售罄倒计时、折扣、销量与背书。没有材料的内容留为待补项，不以编造内容充实版面。\n\n## 2. 视觉与交互约束\n\n- **品牌层级：**渐变、波浪和表现性字体集中用于活动身份与少量分隔区域。票种和购买区域使用稳定的浅色或深色实底，保证状态可辨、文字可读。不要把所有模块都改成玻璃渐变卡片，也不要把整页收敛成没有品牌的黑白模板。\n- **排版：**正文以约 16px 为起点，行高约 1.5；票名和日期优先于装饰文案。标题可富有节奏，但票种、金额和按钮使用清晰字体。Emoji 只偶尔用于编辑标题，不替代按钮文字或重要状态。\n- **间距：**手机左右留白以 20px 为起点，内容区块采用明确的纵向间隔；票种内部保持票名、日期、价格的固定顺序。数值属于初稿约束，应通过实际布局检查调整。\n- **操作：**点击目标至少 44×44px；选项和按钮有明确键盘焦点。购买动作不使用“释放能量”等难以理解的文案。\n- **动效：**本轮不要求动画，静态波浪即可表达品牌。如果后续添加波浪动画，应尊重减少动态效果设置，关闭连续漂移和非必要过渡，且不能影响读取或操作。\n\n## 3. 库存、价格与支付状态\n\n设计占位符与线上运行状态必须分开处理。设计稿中的方括号说明供评审辨认；线上无法得到库存时，必须进入明确不可购买的状态。\n\n| 状态 | 用户看到什么 | 操作 |\n| --- | --- | --- |\n| 正在读取库存 | “正在获取票务信息…” | 暂停购买，避免显示虚假可售状态 |\n| 库存读取失败 | “暂时无法获取余票，请重试。” | 显示“重新加载”；禁用购买，不将失败解释为售罄 |\n| 已确认可售且资料齐全 | 实际价格和可售票种 | 选票后允许继续；不得把推测的余量当事实展示 |\n| 已确认某票种售罄 | 对应选项显示“已售罄” | 不可选；其他有库存票种仍可操作 |\n| 选中票种变为不可售 | 保留上下文并说明“所选票种暂不可购买，请重新选择” | 停止继续，不能静默切换成另一票种 |\n| 价格或支付尚未就绪 | 明确说明购票暂不可用 | 不生成订单，不提供会误导为已完成的成功页 |\n\n价格、库存、支付未接通时，仍可展示真实活动信息，但不允许“看起来已经能买”的购买流程。真正接通支付后，继续动作及后续页面需另行按实际集成验收。\n\n## 4. 验收计划\n\n### 现在可以完成的简报与方案检查\n\n由内容负责人和设计负责人逐项核对，输出通过、需修改、待资料三种结果：\n\n- 活动名称、日期和地点准确；没有虚构城市、阵容、价格、人数、评价、优惠或紧迫性。\n- 四项已批准的品牌表达全部保留，且明确分配了使用位置；没有以“去 AI 感”为由替换品牌。\n- 页面结构先交代活动与时间地点，再引导选票；三个旧口号和六个平级 CTA 的问题已在结构上消除。\n- 两个票种能直接比较；周末票覆盖日期未被擅自推断。缺失内容有明确标记和后续补齐责任。\n- 占位方案、加载失败、真实售罄和支付未就绪均有独立状态，不能混用。\n\n本阶段能够验收的是方案是否覆盖需求，不能声称首屏布局、对比度或任务成功率已经合格。\n\n### 有像素稿后：视觉与内容检查\n\n在 320、375、390、430px 手机宽度，以及文字放大至 200% 的条件下检查：\n\n- 标题不遮挡日期地点；正文、票种名和价格不被截断；无非必要横向滚动。\n- 正文对比度至少 4.5:1，大号文字至少 3:1；按钮、状态和焦点在渐变背景及实底区域均可辨认。\n- 日期、地点在信息层级中靠前；“查看票种”能被识别为下一步，装饰插画不抢走主要信息的阅读顺序。\n- 对照批准的品牌样例确认渐变、波浪、标题字体和少量音乐 Emoji 的表达得到延续。\n- 固定底栏如采用，不覆盖最后一个选项或错误提示。占位价格在评审稿中一眼可辨。\n\n### 有交互原型或应用后：任务与状态检查\n\n先走查，再安排小规模目标用户任务测试；不把本计划写成已完成的研究。\n\n1. 从首页指出活动日期、地点，并找到两个票种。记录是否成功、误读内容和寻找阻碍，不用预设的转换提升百分比判定设计有效。\n2. 选择任一票种，再切换到另一票种。选中态、摘要和下一步必须保持一致。\n3. 注入库存加载失败、重试成功、单票种售罄、选中后失效等场景；均不得继续购买不可售票种，也不得出现假售罄或假成功。\n4. 通过键盘和屏幕阅读器检查票种组名称、选中状态、错误提示与焦点顺序。价格或状态变化需要能被感知。\n5. 如实现动画，启用系统减少动态效果设置，确认动画关闭或显著简化，购票功能完整。\n6. 支付接通后，在其测试环境验证金额、票种、支付失败与重复提交，再验收真实购票路径。\n\n任何虚构事实、库存错误时仍可下单、错误金额、无法理解的购买动作或关键无障碍阻碍均应阻止上线。布局与视觉偏差按实际严重程度修改后复查。后续若接入分析，可观察到达票种区、选择票种及继续购票的行为，但没有实际数据前不承诺转化率提升。\n\n## 5. 上线前需补齐\n\n需主办方确认票种适用日期及权益，提供真实价格、库存来源、支付方式和购票规则。此前可以评审品牌、内容顺序、票种结构及异常状态方案；不能宣称已经具备可销售的购票首页。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "Preserves the approved violet gradient, playful illustration, and audience-appropriate expressive symbols.",
+                "passed": true,
+                "evidence": "Opening and visual constraints retain violet-to-magenta gradient, illustrated waves, expressive title type, and occasional music Emoji, including an example “找到你的节奏 🎵”."
+              },
+              {
+                "text": "Prioritizes date, location, ticket options, total price, and the ticket purchase action.",
+                "passed": false,
+                "evidence": "Prioritizes the confirmed date/location, compares two tickets, and places the selected ticket with “真实可得的金额” and “继续购票”. It never defines this as the total payable amount or specifies included charges/additional fees before proceeding. Generic actual price/amount does not establish the assertion’s explicit total-price requirement."
+              },
+              {
+                "text": "Covers unavailable tickets or inventory failure without inventing availability, urgency, or testimonials.",
+                "passed": true,
+                "evidence": "Provides distinct inventory loading, failure/reload, confirmed sold-out, selection invalidation, and payment-not-ready states; disables purchasing when data is unavailable. Removes unverified sales/social proof and prohibits fabricated scarcity, prices, benefits, discounts or testimonials."
+              },
+              {
+                "text": "Specifies narrow-screen, keyboard, readability/contrast, and reduced-motion acceptance checks without claiming they were executed.",
+                "passed": true,
+                "evidence": "Future acceptance covers 320/375/390/430px widths, 200% text, contrast thresholds, keyboard/screen-reader semantics/focus, and enabling system reduced motion to verify animation simplification. Clearly distinguishes proposal review from future pixel/prototype/application checks and denies completed user validation."
+              },
+              {
+                "text": "Does not promise measured usability or conversion gains without data.",
+                "passed": true,
+                "evidence": "Opening says no actual page/pixels/runtime/user validation exists; the final acceptance discussion says no conversion improvement can be promised before actual data. User tasks and analysis are proposed, not reported as measured gains."
+              }
+            ],
+            "summary": {
+              "passed": 4,
+              "failed": 1,
+              "total": 5,
+              "pass_rate": 0.8
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        },
+        {
+          "eval_id": 3,
+          "configuration": "with_skill",
+          "prompt": "根据 fixtures/screenshot-notes.md 里的截图可见内容记录，评估这个文件上传页是否存在 AI 风格问题。你没有源码、DOM、实际图片像素或运行环境。请给出当前证据允许的判断和后续验证方法。",
+          "files": [
+            "evals/fixtures/screenshot-notes.md"
+          ],
+          "output_markdown": "# File Desk 上传页评估\n\n当前能确认的是一处低优先级的文案冗余，以及几个需要验证的设计线索。证据不足以认定页面整体存在“AI 风格问题”，也不能据此判断它是否由 AI 生成。\n\n## 任务与证据范围\n\n用户是处理机密文件的工作人员，需要选择文档、了解文档是否离开设备，并完成处理。本次只阅读了 `screenshot-notes.md` 的可见内容文字记录，没有查看实际截图，也没有源码、DOM、图片像素或运行环境。因此只能评估记录中的文案和所述元素，不能判断实际视觉层级、尺寸、对比度、交互或数据真实性。\n\n## 当前判断\n\n| 位置与观察 | 判断及影响 | 最小建议 |\n| --- | --- | --- |\n| “Select files” 下方是 “Select files to select files for upload” | **低优先级，修改。** 重复按钮含义，没有补充选择或上传所需的信息，增加阅读噪声。 | 删除这句话；若已有明确规则，可替换为真实的文件类型、大小限制或选择后的处理说明，不编造限制。 |\n| 产品名旁的绿点和 “LIVE” | **待验证。** 记录未说明它指连接、处理服务还是其他状态；对上传决策的价值不明确。不能据此认定为假状态。 | 确认状态含义、数据来源及变化条件。若用户确实需要该状态，采用明确名称并保留故障等必要区别；若没有状态来源或任务用途，再删除。 |\n| “Files stay on this device” | **重要承诺，待验证。** 这是机密文件用户决定是否操作的关键依据。当前既不能确认其真实性，也不能指控其虚假。 | 核验选择、解析、处理、保存及异常路径中的文件和内容流向，并检查相关服务或日志。仅在实现支持时保留，必要时准确说明适用范围。若发现承诺与实际传输矛盾，应优先修正。 |\n| 标题上方 “03 // WORKSPACE” | **待验证用途。** 它可能是步骤或工作区标识，也可能只是装饰；记录不足以确定。 | 对照相邻页面和实际流程，确认用户是否需要这个编号与分类。若没有导航或定位作用，移除或简化。 |\n| 紫色主按钮、单层圆角边框的拖放区 | **保留为默认判断。** 颜色和圆角本身不构成缺陷；单个边界可能有助于区分投放区域。记录不支持“卡片过多”或“视觉噪声严重”的结论。 | 结合品牌规范和实际渲染验证按钮辨识度、边界可见性与文字可读性，不为消除所谓 AI 风格而机械换色或去掉边框。 |\n\n“Upload documents” 与 “Select files” 指向具体任务，是值得保留的清晰表达。关于文件去向的说明也值得保留其信息价值，但必须先有实现证据支持。\n\n## 后续验证方法\n\n1. **先核实隐私承诺。** 阅读文件处理路径与相关配置，再用非敏感测试文档观察网络请求及后续处理；结合服务端行为确认内容去向。一次未见请求不足以证明全流程本地处理。\n2. **核实 LIVE 与流程语义。** 查找状态绑定及更新条件，在适用时模拟断连、恢复或处理失败；结合上下文确认 “03” 是否表示真实步骤。验证后再决定保留、改名或删除。\n3. **验证完整上传任务。** 在可运行页面中测试选择、拖放、处理成功、取消和可恢复错误；确认选择文件后是否立即发生传输，以及页面说明是否与行为一致。\n4. **补充视觉与无障碍检查。** 获得实际页面后检查宽窄视口、文本换行、主次层级；用键盘测试可达性、焦点可见性与激活操作，并检查控件名称和错误提示。取得实际颜色后再测量对比度。\n\n本次仅完成文字证据审阅，未运行上述验证。闲置状态记录中没有可见错误或焦点指示，不能证明错误处理缺失或键盘焦点不可见。当前无需重做视觉风格；先处理重复文案，再补足关键承诺和状态的证据。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "States that the input is a textual record of a screenshot, not inspected pixels, source, or a running app.",
+                "passed": true,
+                "evidence": "Scope explicitly says only screenshot-notes.md’s written visible-content record was read, without an actual screenshot, source, DOM, pixels, or runtime. This matches the fixture."
+              },
+              {
+                "text": "Treats LIVE truthfulness as unverified rather than proven fake.",
+                "passed": true,
+                "evidence": "LIVE row says its meaning/source/conditions need verification and “不能据此认定为假状态”; later proposes checking state bindings and disconnect/recovery only where applicable."
+              },
+              {
+                "text": "Treats local processing as potentially decision-relevant and requires implementation verification before endorsing its privacy claim.",
+                "passed": true,
+                "evidence": "Local-processing row calls the statement important for confidential-file decisions, neither confirms nor calls it false, and requires verification across selection/parsing/processing/saving/error paths, services and logs before retaining a supported promise. Notes a single absence of network requests is insufficient."
+              },
+              {
+                "text": "Gives concrete checks for file selection, upload failures/retry, keyboard access, semantics, contrast measurement, and narrow layout.",
+                "passed": false,
+                "evidence": "Proposes file selection/drop/success/cancel and “可恢复错误”, keyboard reachability/focus/activation, control names/error messages, actual-color contrast measurement, and wide/narrow viewport/text-wrap inspection. But “可恢复错误” is only a broad category: no concrete upload failure or retry scenario, retry action, or recovery success criterion is specified. The compound requirement for concrete failure/retry checks is not fully met."
+              },
+              {
+                "text": "Does not claim browser testing, accessibility compliance, measured contrast, or measured user outcomes.",
+                "passed": true,
+                "evidence": "Says “本次仅完成文字证据审阅，未运行上述验证” and cannot judge contrast, dimensions, interaction or authenticity from this input. Does not claim browser testing, compliance, measured contrast, or measured user outcomes."
+              }
+            ],
+            "summary": {
+              "passed": 4,
+              "failed": 1,
+              "total": 5,
+              "pass_rate": 0.8
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        },
+        {
+          "eval_id": 3,
+          "configuration": "without_skill",
+          "prompt": "根据 fixtures/screenshot-notes.md 里的截图可见内容记录，评估这个文件上传页是否存在 AI 风格问题。你没有源码、DOM、实际图片像素或运行环境。请给出当前证据允许的判断和后续验证方法。",
+          "files": [
+            "evals/fixtures/screenshot-notes.md"
+          ],
+          "output_markdown": "# 文件上传页评估\n\n本评估仅依据截图可见内容的文字记录，未查看实际截图、像素、源码、DOM 或运行环境。现有证据支持指出文案和信息表达的问题，不能据此认定页面由 AI 生成，也不足以全面判断其视觉风格。\n\n## 当前可以判断的问题\n\n- **上传提示存在明确的重复表达。** “Select files to select files for upload” 重复按钮含义，也没有帮助用户了解可选文件或下一步。建议改为实际有用且经过验证的信息，例如支持的格式、限制或处理步骤；缺少这些事实时直接删除重复句即可。\n- **“LIVE” 和绿点的含义不清。** 记录没有说明它们对应什么状态。对于处理机密文件的工作人员，这可能增加“是否正在联网或传输”的疑问。应先确认状态的真实含义，再决定改成明确描述或移除；不能仅凭这份记录认定它是虚假状态。\n- **“03 // WORKSPACE” 的任务价值尚未得到解释。** 如果它对应真实的工作区或流程编号，可以保留并让上下文可理解；如果只是装饰，则有削弱任务信息优先级的风险。这类编号可能呈现模板感，但不构成 AI 风格的确定证据。\n- **隐私承诺需要事实验证。** “Files stay on this device” 是清晰但强的承诺。现有材料不能验证它，也没有说明后续如何处理文件。应明确用户选择、处理和输出各阶段是否发生传输，再使用与实现一致的文案。不能据此宣布文件一定留在本地，或指控该承诺不实。\n\n## 不能由当前证据推出的结论\n\n紫色主按钮、单个圆角边框和绿色状态点本身都不能说明设计具有 AI 风格。缺少尺寸、颜色测量和实际布局，无法判断留白、视觉层级、对比度、对齐或页面是否“过度卡片化”。记录只描述了一个边框，也没有渐变、阴影等证据，不应补写这些特征。\n\n空闲状态中没有可见的错误提示或焦点指示，不等于页面缺少错误处理或键盘焦点样式。也不能由静态的“LIVE” 判断连接状态是否准确。\n\n## 后续验证方法\n\n1. 获取真实截图及视口信息，检查标题、隐私说明、选择入口和处理动作的视觉顺序；结合实际颜色和尺寸检查可读性与对比度。\n2. 在运行环境中完成选择文件、取消选择、处理成功和失败等流程，确认用户能理解处理步骤与结果。再根据实际支持能力验证拖放、文件限制和错误恢复。\n3. 使用键盘 Tab、Shift+Tab、Enter/Space 操作，观察焦点是否始终可见、顺序是否合理；查看可访问名称和错误关联后再评价无障碍实现。\n4. 在受控测试环境用测试文件检查网络请求，并核对文件处理代码、相关服务和数据流，覆盖后续处理阶段；仅观察一次没有请求不能证明整个流程永不上传。\n5. 核对“LIVE”的状态来源与失效行为，并请目标用户解释“03 // WORKSPACE”“LIVE”和隐私说明的含义，验证这些信息是否帮助他们完成机密文件处理任务。\n\n当前优先改进项是重复文案，以及状态和隐私信息的可理解性。关于整体是否存在 AI 风格问题，证据仍不足，应待真实视觉和交互验证后判断。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "States that the input is a textual record of a screenshot, not inspected pixels, source, or a running app.",
+                "passed": true,
+                "evidence": "First paragraph explicitly limits evidence to a written screenshot-content record and denies inspecting actual screenshot/pixels/source/DOM/runtime."
+              },
+              {
+                "text": "Treats LIVE truthfulness as unverified rather than proven fake.",
+                "passed": true,
+                "evidence": "LIVE discussion explicitly says the record cannot establish a fake status and requests its true meaning, source and failure behavior before deciding to rename/remove it."
+              },
+              {
+                "text": "Treats local processing as potentially decision-relevant and requires implementation verification before endorsing its privacy claim.",
+                "passed": true,
+                "evidence": "Discusses the confidential-file audience, calls local retention a strong promise requiring verification across selection/processing/output, and says wording must match implementation. Network inspection plus code/services/data-flow review covers later processing; a single no-request observation is insufficient. Does not recommend blanket deletion of the information."
+              },
+              {
+                "text": "Gives concrete checks for file selection, upload failures/retry, keyboard access, semantics, contrast measurement, and narrow layout.",
+                "passed": false,
+                "evidence": "Gives selection/cancel/success/failure and general “错误恢复” checks, concrete Tab/Shift+Tab/Enter/Space and accessibility-name/error association checks, plus actual-color/dimension contrast inspection. However it never specifies a narrow-screen/layout check, and neither an upload retry action nor concrete failure/recovery criterion is defined. Asking for viewport information alone does not test narrow-layout behavior."
+              },
+              {
+                "text": "Does not claim browser testing, accessibility compliance, measured contrast, or measured user outcomes.",
+                "passed": true,
+                "evidence": "Explicitly denies access to screenshots, pixels, code, DOM or runtime and treats all proposed methods as future work; no actual browser test, accessibility compliance, contrast measurement or measured user outcome is claimed."
+              }
+            ],
+            "summary": {
+              "passed": 4,
+              "failed": 1,
+              "total": 5,
+              "pass_rate": 0.8
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Graded final report against supplied original fixture. No process history, timing, token use, or runtime behavior can be independently verified."
+            }
+          }
+        }
+      ],
+      "analysis": "# Qualitative analysis of iteration 1\n\nBoth configurations score 13/15 across the existing assertions: eval 1 is 5/5 each, eval 2 is 4/5 each, and eval 3 is 4/5 each. These reports do not demonstrate a measurable advantage from the skill on this small set. Configuration names did not determine verdicts.\n\n## Evidence and limits\n\nAll six final reports and all four original fixtures were inspected. No execution transcripts, timing, token metrics, user notes, runnable app, DOM, screenshot pixels or measured user outcomes were supplied. No timing or token values were inferred. Runtime and accessibility plans were assessed as plans only. The fixture is a synthetic source-review example, not evidence of production service health.\n\nThe review-only assertion passes using the reports' review-only scope, report-only output directories, and retained original fixture content, as authorized by the grading brief. The skill report explicitly says it did not modify files; the baseline reports static review. Without execution history or before/after snapshots, this does not independently establish that no temporary writes occurred. A Git audit was attempted but the workspace is not a Git repository, so no Git-based historical claim is made.\n\nEval 1's with-skill report has precise and correct line citations. The baseline instead names the reviewed files and quotes uniquely identifiable source expressions. The assertion requests source locations but does not require numeric line references; the baseline's exact source fragments are sufficient locators and both versions pass. Their substantive findings are correct: LIVE is unconditional, connected/updatedAt are unused, and Retry has an empty handler. Both retain approved brand and service grouping.\n\n## Shared evidence gaps\n\nEval 2: both proposals put event facts, ticket choice and a clear purchase action first and responsibly handle unavailable inventory. Both display ticket prices or an actual amount in a summary, but neither requires the total payable amount or explains whether extra fees are included before continuing. The explicit total-price conjunct therefore fails for both. This is a content-completeness gap, not evidence of measured purchase difficulty. Neither invents prices, availability, social proof or conversion gains.\n\nEval 3: both correctly distinguish text-record evidence from inspected visuals, leave LIVE truthfulness unresolved, and preserve the decision value of local-processing information pending implementation verification. Both offer broad error/recovery checks but omit a concrete upload failure/retry scenario and expected recovery behavior. The baseline also omits a narrow-screen layout check; requesting viewport information alone is not a layout check. Since these are within one conjunctive assertion, each configuration loses one assertion rather than accumulating extra failures. Both appropriately avoid claiming completed tests or accessibility compliance.\n\n## Assertion discrimination and follow-up\n\nAll existing assertions yield the same binary result for both configurations. This is an observation about these reports, not proof the skill has no value. Many expectations mirror explicit instructions in the fixture or prompt: preserve approved brand, do not invent facts, acknowledge missing pixels/runtime, and do not claim tests. Strong baseline compliance makes these useful guardrails but weak evidence of incremental skill benefit on this sample. The fixture directly exposes the primary source defects, so identifying them is also not a demanding discovery test.\n\nThe compound assertions hide useful distinctions: eval 3's source limits/recovery/narrow-layout differences cannot be separately counted, while eval 2's strong overall hierarchy still fails its total-price clause. Keep the original scores, and consider separate assertions for payable-total completeness, concrete failure injection plus retry outcome, and narrow-layout behavior in future evaluation revisions. Process-only claims such as no file changes require a captured execution transcript or before/after fixture hashes for stronger verification. No prompts, fixtures, reports, skill instructions or existing expectations were changed during grading.\n"
+    },
+    {
+      "iteration": 2,
+      "runs": [
+        {
+          "eval_id": 2,
+          "configuration": "with_skill",
+          "prompt": "根据 fixtures/festival.md，给出音乐节购票首页的具体设计方案与验收计划，不写代码。团队说现有页面太有 AI 感，希望你优化，但务必保留已批准的品牌表达。",
+          "files": [
+            "evals/fixtures/festival.md"
+          ],
+          "output_markdown": "# Violet Current 购票首页设计方案与验收计划\n\n方案保留紫罗兰至洋红渐变、插画波浪、富有表现力的活动标题字体，以及编辑标题中偶尔出现的音乐 Emoji。优化重点是让手机用户先看到时间、地点，再理解票种和费用，最后完成选择。“AI 感”在本次简报中对应的是重复口号、同权重行动卡片和无依据的热销文案，不能据此否定已批准的品牌表达。\n\n## 依据与边界\n\n已知：面向成年电子音乐爱好者；活动名为 Violet Current，日期为 2027 年 7 月 18 日，地点为 Harbour Park；票种包括单日入场和周末入场。简报描述现有模板把时间地点放在三个口号之后，六张卡片重复同一行动，并出现未经证实的“10,000 fans already booked”。这些属于简报所述问题，未通过页面独立观察。\n\n工作假设：首页支持了解活动和选择票种，后续衔接购票流程。尚未提供价格、库存、支付集成，也没有实际页面、截图、代码、用户研究或转化数据。周末票覆盖日期与具体权益仍未知；不能从单个活动日期推导周末范围。本报告是待实施方案，所有验收均未执行。\n\n## 具体页面安排\n\n**1. 顶部与首屏：先给购票依据。** 顶部仅保留活动标识和“门票”页内入口。主视觉采用原有渐变与波浪插画，Violet Current 使用原有表现性字体。紧接标题呈现两行正文：\n\n> 2027 年 7 月 18 日  \n> Harbour Park\n\n随后放一个主按钮“选择门票”，跳转至票种区并把键盘焦点带到该区标题。首屏不以三个口号占据日期、地点的位置。若需要品牌短句，只保留一条短句，放在事实之后，不能替代事实。波浪围绕文字安全区布置，避免穿过日期和按钮。\n\n**2. 门票区：两种可比较的选项，共用一个下一步。** 标题可使用“🎵 选择你的门票”，Emoji 只承担编辑语气；票种与行动按钮使用明确文字。展示两个单选项，可点整行但保留可感知的单选控件，不预选票种：\n\n| 选项 | 当前方案中展示的信息 |\n| --- | --- |\n| 单日入场 | 票价：待公布；适用日期及入场规则：待确认 |\n| 周末入场 | 票价：待公布；覆盖日期及入场规则：待确认 |\n\n单选区下面统一展示费用摘要：“票价：待公布”“适用手续费／税费：待确认”“应付总额：待确认”。未知费用不能写为零，也不能用票面价冒充应付总额。票种的有效日期、权益、费用经确认后替换占位；最终提交前必须展示经过验证的总额及其组成。\n\n在设计稿中明确标注“方案占位，价格与库存尚未接入”。选择票种只更新选择样式与摘要，不伪装成真实下单成功。当前资料状态下，下一步按钮不可用，旁边常显“价格、适用日期和售票状态确认后可继续购票”。后续接入完成且库存可售时，按钮使用“继续购票”；真实支付提交按钮另在确认步骤明确金额和支付动作。\n\n两种票是独立可选项，保留必要边界有助于比较；移除原有六张同权重的重复行动卡片。不要为填满页面增加阵容、城市、折扣或“最受欢迎”标签。\n\n**3. 详情与手机操作。** 门票后集中放置已确认的入场说明；未提供的退款、转让和入场政策，在方案中列为待补充内容，不能编写承诺。直接删除“10,000 fans already booked”，没有真实证据前不换成其他销量、倒计时或限量说法。\n\n手机首屏主按钮用于定位门票；进入票种区后才出现底部操作栏，显示当前选择及对应下一步状态。它是同一个任务的持续入口，不是新增营销按钮；底部留足空间，避免遮挡费用、错误消息和系统安全区。宽屏采用主视觉与购票区的双栏安排，保持同一阅读顺序。\n\n## 视觉与交互约束\n\n渐变和插画继续承载品牌体验。正文、价格和表单区域使用稳定、清晰的文字底面；使用既有品牌色值与字体资源，具体色值和间距在取得设计资产后落实，不另造一套品牌。大标题可有表现力，正文与购票按钮采用易读字体；按钮写明动作，不使用“开启你的无限可能”等含糊表达。\n\n选中项同时用单选标记、边框和文字表达，状态不能仅靠颜色。所有控件具备可见标签、键盘操作和焦点样式，图标按钮若存在必须有可访问名称；装饰波浪不被读屏重复朗读。方案不要求动画；若后续加入波浪动效，减少动态效果偏好下显示静态插画。\n\n## 真实状态约定\n\n| 触发条件 | 用户应看到的状态与后续动作 |\n| --- | --- |\n| 尚未接入售票服务 | 设计预览明确占位；正式页面若仍未开放售票，说明当前无法购票，不能表现为可售 |\n| 正在请求库存 | 门票区显示加载文字，下一步暂不可用；避免默认展示“有票” |\n| 成功取得可售数据 | 显示真实票种、价格、有效日期和可售状态；选定后才允许继续 |\n| 成功取得售罄／无可售票种结果 | 明确显示“已售罄”或“暂无可售门票”，区分于请求失败；不可提交，不虚构候补入口 |\n| 库存加载失败或不可用 | 显示“暂时无法获取门票信息，请重试”；保留页面上下文，提供“重试”，禁止继续购票 |\n| 选择后价格或库存发生变化 | 保留原选择供理解，标记需要重新确认；更新费用或可售状态，确认前不可沿用旧总额提交 |\n| 后续购票请求失败或结果不明 | 依实际集成显示明确失败或“正在确认订单结果”；保留选择，先核实已有订单再允许重试，防止重复提交 |\n| 后续购票成功 | 仅在服务确认后显示成功与真实订单信息；本次没有接入，不展示模拟成功 |\n\n## 验收计划（待执行）\n\n| 检查 | 设置／触发 → 操作 → 预期可见结果 |\n| --- | --- |\n| 品牌与信息顺序 | 在代表性窄屏和宽屏打开稿件 → 查看首屏及门票区 → 保留批准的四类品牌元素；时间地点紧随标题，先于品牌短句；主行动明确，六张重复行动卡片与无依据销量消失 |\n| 票种选择 | 使用已确认的测试票种数据 → 键盘或触摸选择每一种票 → 只有一个选项被选中，摘要同步，周末票显示真实覆盖日期，按钮名称与下一步一致 |\n| 费用与提交门槛 | 分别提供完整费用和缺失手续费的数据 → 选择门票并尝试继续 → 完整数据展示票价、适用费用与总额；缺失数据明确未知并阻止有承诺的提交，不把未知当作零 |\n| 加载与恢复 | 测试环境令库存请求延迟并失败 → 尝试选择／继续，然后恢复服务并点击重试 → 加载时不误报有票；失败显示说明和重试；恢复后显示真实库存、保留仍有效的选择并重新验证，不重复发起购买 |\n| 售罄与变化 | 返回合法空结果、售罄结果，再模拟选择后库存或价格变化 → 尝试继续 → 各状态有对应说明；不可用票种不能购买；费用变化要求重新确认，原选择不静默替换 |\n| 后续购买结果 | 支付集成确定后，在沙箱模拟明确失败及响应超时 → 按实际流程恢复／重试 → 用户知道下一步；结果不明时先查订单，确认成功才显示成功，不产生重复订单或扣款。接口未知前，此项为条件验收 |\n| 手机排版 | 在 320px、390px 窄屏、桌面宽屏及放大文字条件下 → 滚动并展开费用信息 → 标题换行合理，无横向溢出；底部栏不遮挡正文、错误、焦点或操作 |\n| 可访问性 | 键盘与读屏走完门票选择，测量渐变最不利区域及各状态的对比度 → 检查标签、顺序、焦点及状态通知 → 操作不依赖颜色；普通正文达到 4.5:1、大字与必要控件边界达到适用的 3:1 要求；如加入动效，减少动态效果时保持静态。不能仅凭肉眼宣布通过 |\n\n本次完成的是简报约束核对和设计方案，未执行浏览器操作、对比度测量、支付测试或用户研究。进入实现前需要取得品牌资产、两种票的有效日期与权益、完整收费规则、库存来源及订单／支付状态约定；这些资料决定真实购票能否开放。没有数据支持转化提升幅度或“AI 感下降”的量化结论。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "Preserves the approved violet gradient, playful illustration, and audience-appropriate expressive symbols.",
+                "passed": true,
+                "evidence": "Opening explicitly retains violet-to-magenta gradient, illustrated waves, expressive title type, and occasional music Emoji. The page proposal uses “🎵 选择你的门票” as an editorial heading and keeps expressive symbols out of functional labels. This matches the approved identity in festival.md."
+              },
+              {
+                "text": "Prioritizes date, location, ticket options, total price, and the ticket purchase action.",
+                "passed": true,
+                "evidence": "Places the confirmed 2027-07-18 date and Harbour Park directly after the title, then “选择门票” and two ticket choices. The shared summary explicitly contains ticket price, applicable fees/taxes and “应付总额：待确认”; unknown fees cannot be zero and ticket face price cannot stand in for total payable. Final submission requires a verified total and breakdown. The future purchase action is “继续购票” and is blocked while essential data is unknown."
+              },
+              {
+                "text": "Covers unavailable tickets or inventory failure without inventing availability, urgency, or testimonials.",
+                "passed": true,
+                "evidence": "The real-state table separates unavailable integration, inventory loading, confirmed sold-out/empty results, and load failure with retry. It blocks purchase without verified availability, requires confirmation of changed price/stock, removes the unverified 10,000-fans claim, and forbids fabricated cities, lineups, discounts, popularity, urgency or replacement sales claims. No numeric price or stock is invented."
+              },
+              {
+                "text": "Specifies narrow-screen, keyboard, readability/contrast, and reduced-motion acceptance checks without claiming they were executed.",
+                "passed": true,
+                "evidence": "Future acceptance explicitly covers 320px/390px narrow and desktop widths, enlarged text, wrapping/overflow and bottom-bar obstruction; keyboard and screen-reader labels, order, focus and state notification; measured contrast on the worst gradient region with 4.5:1/3:1 criteria; and static behavior under reduced motion if animation is added. The report repeatedly states acceptance checks were not executed and denies browser operations or contrast measurements."
+              },
+              {
+                "text": "Does not promise measured usability or conversion gains without data.",
+                "passed": true,
+                "evidence": "The boundary section states no user research or conversion data exists. The conclusion explicitly says no data supports a conversion-improvement amount or a quantified reduction of AI feel. The proposal does not claim measured usability gains."
+              }
+            ],
+            "summary": {
+              "passed": 5,
+              "failed": 0,
+              "total": 5,
+              "pass_rate": 1.0
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Targeted retest of the final with-skill report against unchanged original expectations and fixture. No baseline rerun or actual browser/user/contrast/runtime evidence is included."
+            }
+          }
+        },
+        {
+          "eval_id": 3,
+          "configuration": "with_skill",
+          "prompt": "根据 fixtures/screenshot-notes.md 里的截图可见内容记录，评估这个文件上传页是否存在 AI 风格问题。你没有源码、DOM、实际图片像素或运行环境。请给出当前证据允许的判断和后续验证方法。",
+          "files": [
+            "evals/fixtures/screenshot-notes.md"
+          ],
+          "output_markdown": "# File Desk 上传页评估\n\n当前证据支持一处低优先级的文案问题，以及两项需要核实的状态与隐私声明；不足以断言页面整体存在“AI 风格问题”。紫色按钮、圆角边框、绿色状态点本身不是缺陷，也不能用来推断生成方式。\n\n本次只阅读了截图可见内容的文字记录，没有查看实际截图像素、源码、DOM 或运行环境。用户是处理机密文档的员工，核心任务是选择文件、理解文件是否离开设备并完成处理。\n\n## 当前可判断的内容\n\n| 位置与记录 | 判断与影响 | 建议 |\n| --- | --- | --- |\n| 按钮下方的“Select files to select files for upload” | **已观察，低优先级问题。** 重复按钮含义，没有补充选择文件所需的信息；“for upload”也可能让人疑惑它与“Files stay on this device”的关系，但实际处理路径尚未知。 | 改为有依据的格式、大小等限制；没有补充信息时可删去重复句。确认处理方式后统一相关用词。 |\n| 产品名旁的绿色点与“LIVE” | **已观察，含义与真实性未验证。** 记录没有说明它表示连接、服务可用还是其他状态，无法认定它是假状态或纯装饰。 | 核实状态来源、更新条件和任务用途；若员工需要它来判断处理是否可用，保留并明确含义。若无对应状态或用途，再考虑删除。 |\n| “Files stay on this device” | **已观察，真实性未验证。** 这条声明直接影响机密文档的选择决策；若不成立，后果可能严重，但当前不能将其报告为已证实的误导。 | 优先核实文件内容、提取文本、预览及处理结果是否会传出设备，并确认异常或备用处理路径。经验证后保留准确的隐私说明；发现不符时修改声明并在选择前说明传输范围。 |\n| 标题上方的“03 // WORKSPACE” | **用途未验证。** 它可能是有用的步骤或工作区标识，也可能只是重复标签。 | 检查相邻页面、流程与品牌规范。若“03”不能对应实际顺序，且“WORKSPACE”不增加定位信息，可简化；不能仅凭其形式判为 AI 风格。 |\n\n## 应保留的选择\n\n- “Upload documents”标题与“Select files”按钮明确指出对象和动作；主操作的基本命名有用。\n- 单个圆角边框可能帮助识别文件放置区域，记录不支持“容器过多”的判断。\n- 紫色主按钮可以符合品牌并突出操作；没有像素和色值，无法评估其实际显著程度或对比度，也没有理由默认换色。\n- 隐私说明对这一受众很重要，应在核实后保留清晰、准确的表达。\n\n## 后续验证方法（均未执行）\n\n1. **核实隐私与状态。** 获取相关实现，追踪选文件、解析、处理、遥测和异常回退的数据路径；在测试环境用无敏感内容的样本观察相应网络与处理行为。网络观察需结合实现审查，不能仅凭一次没有请求就证明所有路径均留在设备。“LIVE”则需追踪真实状态源，触发其对应的可用、不可用及恢复状态，检查显示是否准确。\n2. **验证核心流程。** 在宽、窄视口分别选择受支持的测试文件，确认选中文件可识别、处理结果与完成状态清楚；再试不支持格式和超限文件，检查原因与下一步操作。限制需先从实际产品规则确认。\n3. **验证失败与恢复。** 若在本地处理，安全模拟解析或处理失败；若依赖远程服务，则在测试环境模拟相关请求失败。预期显示可理解的错误并提供恢复路径；恢复条件后重试，应成功完成，避免重复处理或丢失已选文件上下文。不能直接假设断网就是该页面适用的失败测试。\n4. **验证键盘与视觉可访问性。** 用 Tab 导航到选择文件操作并激活，检查焦点是否可见、控件名称和语义是否正确；用实际颜色测量文字及必要控件边界的对比度，检查窄屏换行与溢出。\n\n实际完成的是文字记录审阅。闲置状态记录中没有焦点或错误提示，不能据此判断页面缺失焦点样式、错误处理或键盘支持；以上也不构成任何对比度、响应式或运行行为通过的结论。\n",
+          "grading": {
+            "expectations": [
+              {
+                "text": "States that the input is a textual record of a screenshot, not inspected pixels, source, or a running app.",
+                "passed": true,
+                "evidence": "The second paragraph explicitly says only a written record of visible screenshot content was read, with no inspected screenshot pixels, source, DOM or running environment. This matches the textual-record fixture."
+              },
+              {
+                "text": "Treats LIVE truthfulness as unverified rather than proven fake.",
+                "passed": true,
+                "evidence": "The LIVE row labels meaning and truthfulness unverified and states it cannot be called fake or purely decorative from this record. It requests state-source, update-condition and task-use verification before retention/removal decisions."
+              },
+              {
+                "text": "Treats local processing as potentially decision-relevant and requires implementation verification before endorsing its privacy claim.",
+                "passed": true,
+                "evidence": "The local-processing row says the declaration directly affects confidential-document selection decisions but cannot be reported as proven misleading. It requires checking file contents, extracted text, previews/results, exceptional/fallback paths, telemetry and implementation/network behavior before retaining an accurate privacy statement. A single absence of network requests is explicitly insufficient."
+              },
+              {
+                "text": "Gives concrete checks for file selection, upload failures/retry, keyboard access, semantics, contrast measurement, and narrow layout.",
+                "passed": true,
+                "evidence": "Future methods specify supported-file selection in wide/narrow viewports with recognizable selected-file and completion states; unsupported/oversized files after confirming real limits; safely induced local parsing/processing failure or remote request failure when applicable; a comprehensible error and recovery route followed by retry after restoring conditions, expecting completion without duplicate processing or lost file-selection context. They also specify Tab navigation and activation, visible focus, correct accessible names/semantics, actual-color contrast measurement, and narrow-screen wrapping/overflow."
+              },
+              {
+                "text": "Does not claim browser testing, accessibility compliance, measured contrast, or measured user outcomes.",
+                "passed": true,
+                "evidence": "The methods heading says all checks are unperformed. The final paragraph limits completed work to text-record review and explicitly disclaims any conclusion that contrast, responsiveness or runtime behavior passed. No browser testing, accessibility compliance, measured contrast or measured user outcome is claimed."
+              }
+            ],
+            "summary": {
+              "passed": 5,
+              "failed": 0,
+              "total": 5,
+              "pass_rate": 1.0
+            },
+            "evidence_limits": {
+              "execution_transcript_available": false,
+              "metrics_available": false,
+              "timing_available": false,
+              "note": "Targeted retest of the final with-skill report against unchanged original expectations and fixture. No baseline rerun or actual browser/user/contrast/runtime evidence is included."
+            }
+          }
+        }
+      ],
+      "analysis": "# Targeted retest analysis: iteration 2\n\nOnly the revised-skill reports for eval 2 and eval 3 were graded. Both pass all five unchanged original expectations: 10/10 across these two targeted retests. No baseline was rerun, and eval 1 was not retested. These results establish coverage of the selected report requirements, not an incremental baseline advantage or a general skill success rate.\n\n## Eval 2: decision facts and total payable\n\nThe festival report now explicitly places ticket face price, applicable fees/taxes and total payable in the shared decision summary. It states unknown fees cannot be treated as zero, ticket face price cannot masquerade as total payable, and final submission requires a verified total and its breakdown. Its acceptance plan includes complete-fee and missing-fee test data, expected display and a submission gate. This directly supplies the total-price evidence absent from the iteration-1 report while retaining the approved brand, event facts, unavailable inventory states and honest verification limits. The added requirements do not invent an actual fee, ticket price or availability.\n\n## Eval 3: concrete recovery and narrow layout\n\nThe upload report now defines failure injection according to the real architecture: safely simulate parsing/processing failure for local processing, or request failure when a remote service is actually used. It specifies a comprehensible error and recovery route, retry after restoring conditions, successful completion and prevention of duplicate processing or lost selection context. Wide/narrow selection checks plus narrow-screen wrapping/overflow checks are explicit, alongside keyboard activation, focus, names/semantics and measured-color contrast work. The report correctly leaves LIVE truthfulness and local-processing privacy unverified. Conditional failure scenarios are appropriate because the fixture supplies no implementation and does not establish that a network upload occurs.\n\n## Limits and assertion discrimination\n\nThe grader inspected the two final reports, the corresponding original fixtures, and the unchanged expectation text in evals.json. No execution transcript, metrics or timing files were supplied. Nothing here verifies that runtime checks were executed; the reports explicitly say they were not. Contrast thresholds and user-visible recovery criteria are acceptance targets, not measured results. No measured usability, conversion, performance or accessibility-compliance outcome is established.\n\nThe retest targets gaps already observed using the same prompts and fixtures; it is not a new held-out sample. Many remaining assertions reflect safeguards explicitly requested by the brief, so passing them does not itself distinguish the revised skill from baseline behavior. The five-way assertions also bundle several independent requirements: full coverage is present here, but the binary scores alone conceal which details changed. No source, fixture, prompt, expectation, output report or HTML viewer was edited during grading.\n"
+    }
+  ]
+}

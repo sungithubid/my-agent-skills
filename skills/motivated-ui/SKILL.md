@@ -60,6 +60,8 @@ Do not replace every gradient with beige, every card with a divider, or every ex
 
 Define a concise direction from the task and project constraints: information priority, layout, type, color, interaction, and why these choices fit. Implement with existing components and tokens where available. Build the primary task flow before secondary decoration.
 
+Identify the facts needed to make the primary decision, including costs and consequences. For a purchase, distinguish a displayed ticket or item price from the total payable amount, including applicable fees or taxes and what is included. Require verified amounts before commitment; mark missing values as unknown rather than assuming zero charges. For other tasks, surface the analogous constraint, such as file limits, permission scope, or the consequence of a destructive action.
+
 Specify the relevant state contract: initial, loading, populated, empty, failed, success, disabled, and stale or disconnected when applicable. Distinguish real integrations from clearly labeled demonstration data. Do not add irrelevant states or fabricate a backend.
 
 Use semantic controls, visible labels, focus indicators, meaningful error messages, and an accessible name for icon-only actions. Explain a disabled action when the reason is otherwise unclear. Provide a way forward from recoverable errors. Preserve intentional brand expression and respect reduced-motion preferences when motion is present.
@@ -84,7 +86,9 @@ Fix the highest-impact supported issue first. Preserve working interactions, lab
 
 Run the project's relevant checks for changed behavior. When a running app is available, exercise the primary task with realistic data and inspect a wide and a narrow viewport. Check keyboard access, visible focus, text wrapping or overflow, and any changed loading, error, empty, or connection states. Measure contrast with an appropriate tool before claiming a contrast pass. Respect permissions around consequential actions in a live application; use safe test data or report the untested step.
 
-Scale validation to the change. A copy fix needs a focused check; an upload-flow change needs success and failure-path verification. Recheck after a material fix and stop when the requested scope and acceptance checks are satisfied. If tooling is unavailable, provide the best supported source or visual review and list the missing checks explicitly.
+Scale validation to the change. A copy fix needs a focused check; an upload-flow change needs success and failure-path verification. Describe each consequential check as setup or trigger → user action → expected visible outcome. For a recoverable failure, include the retry and its resulting state: for example, interrupt a file operation using safe test data, check an actionable error, restore the service, retry, and confirm success without duplicate processing or loss of selected context. Adapt failure injection to the actual local or remote processing path; do not assume files are uploaded. If the implementation is unknown, propose conditional scenarios and label them as unexecuted.
+
+Recheck after a material fix and stop when the requested scope and acceptance checks are satisfied. If tooling is unavailable, provide the best supported source or visual review and list the missing checks explicitly.
 
 Do not give a numerical “UI quality score” by default. Rubric scores are optional heuristics, not measured usability. Report task completion, time, or error-rate improvements only when actually measured with a stated method.
 

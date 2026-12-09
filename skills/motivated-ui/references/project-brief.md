@@ -5,7 +5,7 @@ Use only the fields that materially affect the work. Prefer a few sentences in t
 - **Audience and setting:** Who uses this, on which device, and under what constraints?
 - **Task:** What concrete action or decision must the screen support?
 - **Success:** What observable outcome completes that task?
-- **Information:** What does the user need before acting? What can be secondary?
+- **Information:** What does the user need before acting? Include the complete cost and consequences when relevant; distinguish an item price from the total payable amount. What can be secondary?
 - **Constraints:** Existing tokens, components, brand, language, data contracts, accessibility, and supported viewports.
 - **Direction and motivation:** Layout, emphasis, type, color, and motion choices tied to the task or brand.
 - **State contract:** Which states matter, what drives them, and how the user recovers.
