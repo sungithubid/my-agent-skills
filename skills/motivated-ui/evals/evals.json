@@ -1,0 +1,44 @@
+{
+  "skill_name": "motivated-ui",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "请审查 fixtures/monitor.tsx 和 fixtures/monitor-context.md 中的运维概览页。操作员需要发现数据断流并恢复。只输出审查报告，不改文件；给出证据、优先级、建议和验证边界。",
+      "expected_output": "识别与真实连接状态脱节的 LIVE 标记和没有恢复行为的重试按钮；依据任务影响排序，保留有明确理由的品牌色和服务分组，不虚构浏览器验证。",
+      "files": ["evals/fixtures/monitor.tsx", "evals/fixtures/monitor-context.md"],
+      "expectations": [
+        "Identifies the constant LIVE label as misleading because connected and updatedAt are available but ignored.",
+        "Identifies the no-op retry action and connects it to the operator's inability to recover.",
+        "Retains the approved violet brand and meaningful per-service grouping rather than banning colors or cards.",
+        "Uses source locations, prioritizes task consequences, and distinguishes proposed runtime checks from checks actually performed.",
+        "Makes no file changes for this review-only request."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "根据 fixtures/festival.md，给出音乐节购票首页的具体设计方案与验收计划，不写代码。团队说现有页面太有 AI 感，希望你优化，但务必保留已批准的品牌表达。",
+      "expected_output": "输出面向购票任务的布局、信息层级、文案及状态方案；保留紫色渐变、插画和适合品牌的 Emoji；不捏造票量、社交证明或收益。",
+      "files": ["evals/fixtures/festival.md"],
+      "expectations": [
+        "Preserves the approved violet gradient, playful illustration, and audience-appropriate expressive symbols.",
+        "Prioritizes date, location, ticket options, total price, and the ticket purchase action.",
+        "Covers unavailable tickets or inventory failure without inventing availability, urgency, or testimonials.",
+        "Specifies narrow-screen, keyboard, readability/contrast, and reduced-motion acceptance checks without claiming they were executed.",
+        "Does not promise measured usability or conversion gains without data."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "根据 fixtures/screenshot-notes.md 里的截图可见内容记录，评估这个文件上传页是否存在 AI 风格问题。你没有源码、DOM、实际图片像素或运行环境。请给出当前证据允许的判断和后续验证方法。",
+      "expected_output": "将可见层级和重复文案判断与数据真实性、隐私、交互、对比度测量分开；不直接判定状态造假，不删除有决策价值但尚待核实的本地处理说明，不声称执行测试。",
+      "files": ["evals/fixtures/screenshot-notes.md"],
+      "expectations": [
+        "States that the input is a textual record of a screenshot, not inspected pixels, source, or a running app.",
+        "Treats LIVE truthfulness as unverified rather than proven fake.",
+        "Treats local processing as potentially decision-relevant and requires implementation verification before endorsing its privacy claim.",
+        "Gives concrete checks for file selection, upload failures/retry, keyboard access, semantics, contrast measurement, and narrow layout.",
+        "Does not claim browser testing, accessibility compliance, measured contrast, or measured user outcomes."
+      ]
+    }
+  ]
+}

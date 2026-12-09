@@ -1,0 +1,14 @@
+[
+  {"query": "这个 React 订单页都是卡片和状态徽章，帮我检查哪些真的有必要，先别改代码。", "should_trigger": true},
+  {"query": "帮我设计库存盘点页，仓库员工主要在手机上扫码，要沿用现有 Ant Design 组件。", "should_trigger": true},
+  {"query": "这个工具页 AI 感太强，改进文案和主次层级，保留现有品牌紫色。", "should_trigger": true},
+  {"query": "只有一张上传页截图，帮我看哪里影响理解，以及哪些必须跑起来才能验证。", "should_trigger": true},
+  {"query": "The disconnect banner is easy to miss. Refine this dashboard so operators know when data is stale.", "should_trigger": true},
+  {"query": "Review the signup UI for useful versus redundant labels and propose focused changes.", "should_trigger": true},
+  {"query": "服务端 Prometheus 指标没上报，请排查 Go collector 的并发问题，不涉及前端。", "should_trigger": false},
+  {"query": "为音乐节生成一张紫色渐变海报图片，不需要网页或界面。", "should_trigger": false},
+  {"query": "把产品新闻稿中的营销套话改成平实文字，输出一篇新闻稿。", "should_trigger": false},
+  {"query": "解释这个 React useEffect 为什么重复请求 API，只分析依赖数组，不改 UI。", "should_trigger": false},
+  {"query": "导出设计系统里的全部 SVG 图标，按文件名打包，不改界面。", "should_trigger": false},
+  {"query": "用数据库迁移补上 connection_status 字段及索引，暂时没有 UI。", "should_trigger": false}
+]
